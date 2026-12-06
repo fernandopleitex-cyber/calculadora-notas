@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de notas: promedio y nota que necesitas para pasar</title>
+<meta name="description" content="Calcula tu promedio ponderado y descubre cuánto necesitas sacar en lo que falta para llegar a la nota que quieres.">
+<style>
+/* ===== 1. COLORES (cambiar aquí cambia toda la página) ===== */
+:root{
+  color-scheme: light dark;
+  --bg:#f2f6fb; --grid:#dde6f2; --card:#ffffff; --ink:#14213d; --muted:#5b6b85;
+  --line:#cfdbea; --blue:#2457d6; --pen:#c8321f;
+  --ok:#16794f; --okbg:#e4f5ec; --bad:#b42318; --badbg:#fdeceb; --warn:#8a5200; --warnbg:#fff3de;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1727; --grid:#18243b; --card:#16213a; --ink:#e8eefb; --muted:#9fb0cc;
+    --line:#2a3a5c; --blue:#8aa9ff; --pen:#ff7a6b;
+    --ok:#5ad19a; --okbg:#12342a; --bad:#ff8a80; --badbg:#3b1b1b; --warn:#ffc266; --warnbg:#3a2e12;
+  }
+}
+
+/* ===== 2. ESTILOS GENERALES ===== */
+*{box-sizing:border-box}
+body{
+  margin:0; color:#eaf0ff; min-height:100vh;
+  /* fondo: cuadrícula tenue + luces de color sobre azul profundo (capas de arriba hacia abajo) */
+  background:
+    linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px) 0 0/32px 32px,
+    linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px) 0 0/32px 32px,
+    radial-gradient(900px 520px at 90% -8%,rgba(56,125,255,.65),transparent 62%),
+    radial-gradient(700px 480px at -5% 8%,rgba(124,77,255,.45),transparent 60%),
+    linear-gradient(180deg,#0a1634 0%,#0d2150 50%,#081230 100%);
+  background-attachment:fixed;
+  font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+main{max-width:760px; margin:0 auto; padding:36px 16px 56px}
+.top{display:flex; gap:16px; align-items:center; margin-bottom:24px}
+.logo{
+  flex:none; width:56px; height:56px; display:grid; place-items:center; border-radius:14px;
+  font:700 2rem Georgia,serif; color:#fff; background:linear-gradient(135deg,#2f6bff,#7c4dff);
+  box-shadow:0 8px 24px rgba(47,107,255,.5);
+}
+h1{font:700 2.1rem/1.1 Georgia,"Times New Roman",serif; margin:0 0 4px; color:#fff}
+.sub{color:#b4c4e8; margin:0; max-width:56ch}
+.card{
+  color:var(--ink); background:var(--card); border:1px solid var(--line); border-top:4px solid var(--blue);
+  border-radius:14px; padding:18px; margin-bottom:18px; box-shadow:0 14px 34px rgba(3,10,30,.35);
+}
+input{
+  font:inherit; color:inherit; background:transparent; width:100%;
+  border:1px solid var(--line); border-radius:8px; padding:8px 10px; min-width:0;
+}
+input:focus-visible,button:focus-visible{outline:2px solid var(--blue); outline-offset:2px}
+button{font:inherit; cursor:pointer}
+.ghost{background:none; border:0; color:var(--muted); padding:6px 8px; border-radius:8px}
+.ghost:hover{color:var(--bad)}
+.link{background:none; border:0; color:var(--blue); padding:8px 0; font-weight:600}
+.primary{
+  background:linear-gradient(135deg,#2f6bff,#7c4dff); color:#fff; border:0; border-radius:12px;
+  padding:13px 22px; font-weight:600; box-shadow:0 8px 22px rgba(47,107,255,.45);
+}
+.primary:hover{filter:brightness(1.1)}
+
+/* ===== 3. ESCALA Y PROMEDIO GENERAL ===== */
+.scale{display:grid; grid-template-columns:repeat(3,1fr); gap:12px}
+.scale label{font-size:.85rem; color:var(--muted)}
+.scale input{margin-top:4px}
+.overall{font-size:1.1rem; margin:4px 0 18px; color:#fff}
+.overall b{font:700 1.9rem Georgia,serif; color:#ffd166}
+.overall .small,footer{color:#a9bbe0}
+
+/* ===== 4. TARJETA DE MATERIA ===== */
+.head{display:flex; gap:10px; align-items:center; margin-bottom:12px}
+.head .name{font-weight:700; font-size:1.1rem}
+.meta{display:flex; align-items:center; gap:6px; color:var(--muted); font-size:.85rem; white-space:nowrap}
+.meta input{width:64px}
+.grid{display:grid; grid-template-columns:1fr 82px 96px 34px; gap:8px; margin-bottom:8px; align-items:center}
+.hdr{font-size:.8rem; color:var(--muted); margin-bottom:4px}
+
+/* ===== 5. RESULTADO ===== */
+.res{display:flex; gap:16px; align-items:center; margin-top:10px; padding:14px; border-radius:10px; background:var(--okbg)}
+.res.bad{background:var(--badbg)} .res.warn{background:var(--warnbg)} .res.plain{background:transparent; border:1px dashed var(--line)}
+/* el número "encerrado en rojo", como lo marca un profesor */
+.mark{
+  flex:none; min-width:84px; height:84px; padding:0 10px; display:grid; place-items:center;
+  font:700 1.8rem Georgia,serif; color:var(--pen); border:3px solid var(--pen);
+  border-radius:55% 45% 52% 48% / 48% 54% 46% 52%; transform:rotate(-4deg);
+}
+.res p{margin:0 0 4px}
+.small{font-size:.88rem; color:var(--muted)}
+.adslot{margin:26px 0; min-height:90px; border:1px dashed rgba(255,255,255,.25); border-radius:12px; display:grid; place-items:center; color:#a9bbe0; font-size:.85rem}
+footer{font-size:.85rem}
+
+@media (max-width:520px){
+  .head{flex-wrap:wrap} .head .name{flex:1 1 100%}
+  .grid{grid-template-columns:1fr 66px 80px 30px}
+  .res{flex-direction:column; align-items:flex-start}
+}
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div class="logo" aria-hidden="true">∑</div>
+    <div>
+      <h1>Calculadora de notas</h1>
+      <p class="sub">Escribe tus notas y el peso de cada evaluación. Deja vacía la nota de lo que aún no haces y te diremos cuánto necesitas sacar.</p>
+    </div>
+  </header>
+
+  <!-- Escala de calificación: cámbiala según tu país o universidad -->
+  <section class="card">
+    <div class="scale">
+      <label>Nota mínima<input id="sMin" inputmode="decimal"></label>
+      <label>Nota máxima<input id="sMax" inputmode="decimal"></label>
+      <label>Nota para aprobar<input id="sPass" inputmode="decimal"></label>
+    </div>
+  </section>
+
+  <p class="overall" id="overall"></p>
+  <div id="app"></div>
+  <button class="primary" id="addSub">Añadir materia</button>
+
+  <!-- AQUÍ va el código de anuncios (por ejemplo Google AdSense) cuando tu sitio esté publicado -->
+  <div class="adslot">Espacio para anuncio</div>
+
+  <footer>Tus datos se guardan solo en este navegador. Nada se envía a ningún servidor.</footer>
+</main>
+
+<script>
+/* ===== A. DATOS ===== */
+const KEY = 'calculadora-notas-v1';
+const $ = s => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+// Convierte texto a número (acepta coma o punto). Si no es número, devuelve null.
+const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; };
+// Muestra un número con máximo 2 decimales y coma decimal.
+const fmt = n => String(Math.round(n * 100) / 100).replace('.', ',');
+// Evita que el texto del usuario rompa el HTML.
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const newEv = (name, w) => ({ id: uid(), name, w, g: '' });
+const newSub = name => ({ id: uid(), name, target: '', evals: [newEv('Parcial 1', 30), newEv('Parcial 2', 30), newEv('Examen final', 40)] });
+const defaults = () => ({ scale: { min: 0, max: 10, pass: 6 }, subjects: [newSub('Matemáticas')] });
+
+function load() {
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.scale && Array.isArray(d.subjects)) return d; } catch (e) {}
+  return defaults();
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+let S = load();
+
+/* ===== B. CÁLCULOS ===== */
+// Suma los pesos y los puntos de una materia.
+function calc(sub) {
+  let tw = 0, gw = 0, pts = 0, pending = [];
+  for (const e of sub.evals) {
+    const w = num(e.w) || 0, g = num(e.g);
+    tw += w;                                   // peso total
+    if (g !== null) { gw += w; pts += g * w; } // peso ya calificado y puntos ganados
+    else if (w > 0) pending.push(e.name);      // evaluaciones que faltan
+  }
+  return { tw, gw, pts, pw: tw - gw, pending, target: num(sub.target) ?? S.scale.pass, current: gw > 0 ? pts / gw : null };
+}
+
+// Arma el mensaje de resultado de una materia.
+function result(sub) {
+  const { min, max } = S.scale, c = calc(sub);
+  if (c.tw <= 0) return `<div class="res plain"><p class="small">Añade evaluaciones con su peso (%) para calcular.</p></div>`;
+
+  let cls = '', big = '', msg = '';
+  if (c.pw <= 0) {                                    // ya no falta nada
+    const fin = c.pts / c.tw, ok = fin >= c.target;
+    cls = ok ? '' : 'bad'; big = fmt(fin);
+    msg = `<p><b>Nota final.</b> ${ok ? 'Llegaste a tu meta de' : 'Quedaste por debajo de tu meta de'} ${fmt(c.target)}.</p>`;
+  } else {
+    const req = (c.target * c.tw - c.pts) / c.pw;     // la fórmula clave
+    const donde = c.pending.length === 1 ? `en «${esc(c.pending[0])}»` : `en promedio en lo que falta (${fmt(c.pw / c.tw * 100)}%)`;
+    if (req > max + 1e-9) {
+      cls = 'bad'; big = '—';
+      msg = `<p><b>Ya no alcanzas ${fmt(c.target)}.</b></p><p class="small">Aunque saques ${fmt(max)} en todo lo pendiente, tu nota final sería ${fmt((c.pts + max * c.pw) / c.tw)}.</p>`;
+    } else if (req <= min + 1e-9) {
+      big = fmt(min);
+      msg = `<p><b>Meta asegurada.</b></p><p class="small">Aunque saques ${fmt(min)} en lo que falta, terminas con ${fmt(c.pts / c.tw + min * c.pw / c.tw)} o más.</p>`;
+    } else {
+      cls = req > (min + max) * 0.8 ? 'warn' : ''; big = fmt(req);
+      msg = `<p>Necesitas sacar <b>${fmt(req)}</b> ${donde} para terminar con ${fmt(c.target)}.</p>`;
+    }
+  }
+  const extra = c.current !== null ? `<p class="small">Promedio de lo calificado: ${fmt(c.current)}</p>` : '';
+  const aviso = Math.abs(c.tw - 100) > 0.01 ? `<p class="small">Los pesos suman ${fmt(c.tw)}%, no 100%. Se ajusta el cálculo, pero revisa que sea lo que quieres.</p>` : '';
+  return `<div class="res ${cls}"><div class="mark">${big}</div><div>${msg}${extra}${aviso}</div></div>`;
+}
+
+/* ===== C. DIBUJAR LA PÁGINA ===== */
+function card(s) {
+  const filas = s.evals.map(e => `
+    <div class="grid" data-e="${e.id}">
+      <input data-f="en" value="${esc(e.name)}" aria-label="Nombre de la evaluación">
+      <input data-f="w" value="${esc(e.w)}" inputmode="decimal" aria-label="Peso en porcentaje">
+      <input data-f="g" value="${esc(e.g)}" inputmode="decimal" placeholder="pendiente" aria-label="Nota">
+      <button class="ghost" data-act="delEv" aria-label="Quitar evaluación">✕</button>
+    </div>`).join('');
+  return `<section class="card" data-s="${s.id}">
+    <div class="head">
+      <input class="name" data-f="name" value="${esc(s.name)}" aria-label="Nombre de la materia">
+      <label class="meta">Meta <input data-f="target" value="${esc(s.target)}" inputmode="decimal"></label>
+      <button class="ghost" data-act="delSub" aria-label="Eliminar materia">✕</button>
+    </div>
+    <div class="grid hdr"><span>Evaluación</span><span>Peso %</span><span>Nota</span><span></span></div>
+    ${filas}
+    <button class="link" data-act="addEv">+ Añadir evaluación</button>
+    <div id="r-${s.id}"></div>
+  </section>`;
+}
+
+// render(): redibuja todo (al añadir o borrar). paint(): solo actualiza resultados (al escribir).
+function render() { $('#app').innerHTML = S.subjects.map(card).join(''); paint(); }
+
+function paint() {
+  S.subjects.forEach(s => {
+    const r = document.getElementById('r-' + s.id); if (r) r.innerHTML = result(s);
+    const t = document.querySelector(`[data-s="${s.id}"] [data-f="target"]`); if (t) t.placeholder = S.scale.pass;
+  });
+  const con = S.subjects.map(calc).filter(c => c.current !== null);
+  $('#overall').innerHTML = con.length
+    ? `Promedio general: <b>${fmt(con.reduce((a, c) => a + c.current, 0) / con.length)}</b> <span class="small">(${con.length} ${con.length === 1 ? 'materia' : 'materias'} con notas)</span>`
+    : '<span class="small">Escribe tus notas para ver tu promedio general.</span>';
+}
+
+/* ===== D. EVENTOS ===== */
+// Al escribir en cualquier campo de una materia
+$('#app').addEventListener('input', ev => {
+  const f = ev.target.dataset.f; if (!f) return;
+  const s = S.subjects.find(x => x.id === ev.target.closest('[data-s]').dataset.s);
+  if (f === 'name' || f === 'target') s[f] = ev.target.value;
+  else {
+    const e = s.evals.find(x => x.id === ev.target.closest('[data-e]').dataset.e);
+    e[{ en: 'name', w: 'w', g: 'g' }[f]] = ev.target.value;
+  }
+  save(); paint();
+});
+
+// Al pulsar botones (añadir / quitar)
+$('#app').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-act]'); if (!b) return;
+  const sec = b.closest('[data-s]'), s = S.subjects.find(x => x.id === sec.dataset.s);
+  if (b.dataset.act === 'addEv') s.evals.push(newEv('Evaluación', ''));
+  if (b.dataset.act === 'delEv') s.evals = s.evals.filter(x => x.id !== b.closest('[data-e]').dataset.e);
+  if (b.dataset.act === 'delSub') S.subjects = S.subjects.filter(x => x !== s);
+  save(); render();
+});
+
+$('#addSub').addEventListener('click', () => { S.subjects.push(newSub('Nueva materia')); save(); render(); });
+
+// Escala de calificación
+[['#sMin', 'min'], ['#sMax', 'max'], ['#sPass', 'pass']].forEach(([id, k]) => {
+  $(id).value = S.scale[k];
+  $(id).addEventListener('input', e => { S.scale[k] = num(e.target.value) ?? S.scale[k]; save(); paint(); });
+});
+
+render();
+</script>
+</body>
+</html>
